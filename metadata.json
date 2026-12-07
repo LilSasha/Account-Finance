@@ -1,0 +1,6 @@
+{
+  "name": "McAccount",
+  "description": "Gestão financeira pessoal em Kwanzas: regista entradas e saídas, divide automaticamente pelos objectivos de poupança, controla contas fixas e converte moedas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

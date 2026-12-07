@@ -1,0 +1,315 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId);
+    }
+
+    function isValidRates(rates) {
+      return rates is map
+        && rates.keys().hasAll(['usd', 'eur'])
+        && rates.keys().hasOnly(['usd', 'eur'])
+        && rates.usd is number && rates.usd > 0 && rates.usd <= 100000000
+        && rates.eur is number && rates.eur > 0 && rates.eur <= 100000000;
+    }
+
+    function isValidDistribution(dist) {
+      return dist is list
+        && dist.size() <= 20
+        && (
+          dist.size() == 0
+          || (
+            dist[0] is map
+            && dist[0].keys().hasAll(['name', 'percent'])
+            && dist[0].keys().hasOnly(['name', 'percent'])
+            && dist[0].name is string && dist[0].name.size() >= 1 && dist[0].name.size() <= 80
+            && dist[0].percent is number && dist[0].percent >= 0 && dist[0].percent <= 100
+          )
+        );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'baseBalance', 'investmentSaved',
+          'hideBalance', 'theme', 'rates', 'pinEnabled', 'pinHash',
+          'sweepEnabled', 'lastSweepMonth', 'distribution', 'seeded',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'baseBalance', 'investmentSaved',
+          'hideBalance', 'theme', 'rates', 'pinEnabled', 'pinHash',
+          'sweepEnabled', 'lastSweepMonth', 'distribution', 'seeded',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.baseBalance is number && data.baseBalance >= -1000000000000 && data.baseBalance <= 1000000000000
+        && data.investmentSaved is number && data.investmentSaved >= 0 && data.investmentSaved <= 1000000000000
+        && data.hideBalance is bool
+        && data.theme is string && data.theme in ['light', 'dark', 'system']
+        && isValidRates(data.rates)
+        && data.pinEnabled is bool
+        && data.pinHash is string && data.pinHash.size() <= 128
+        && data.sweepEnabled is bool
+        && data.lastSweepMonth is string && data.lastSweepMonth.size() <= 7 && data.lastSweepMonth.matches('^(|\\d{4}-\\d{2})$')
+        && isValidDistribution(data.distribution)
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'type', 'name', 'category', 'amount', 'date',
+          'toBalance', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'type', 'name', 'category', 'amount', 'date',
+          'toBalance', 'parts', 'investmentPart', 'goalId', 'billRef',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.type is string && data.type in ['in', 'out', 'wd', 'sweep']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000000
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.toBalance is number && data.toBalance >= -1000000000000 && data.toBalance <= 1000000000000
+        && (!('parts' in data) || (data.parts is map && data.parts.size() <= 20))
+        && (!('investmentPart' in data) || (data.investmentPart is number && data.investmentPart >= 0 && data.investmentPart <= 1000000000000))
+        && (!('goalId' in data) || (data.goalId is string && data.goalId.size() <= 128))
+        && (!('billRef' in data) || (data.billRef is string && data.billRef.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'target', 'saved', 'colorIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'target', 'saved', 'colorIndex', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.target is number && data.target > 0 && data.target <= 1000000000000
+        && data.saved is number && data.saved >= 0 && data.saved <= 1000000000000
+        && data.colorIndex is number && data.colorIndex >= 0 && data.colorIndex <= 4
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBill(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'amount', 'day', 'category', 'paidMonths', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'amount', 'day', 'category', 'paidMonths', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000000
+        && data.day is number && data.day >= 1 && data.day <= 31
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.paidMonths is map && data.paidMonths.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function parentUserExistsOrCreated(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Users collection (strict owner-only, no listing to isolate PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile & distribution preferences
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'distribution', 'updatedAt']) ||
+          // Action: Toggle balance visibility
+          incoming().diff(existing()).affectedKeys().hasOnly(['hideBalance', 'updatedAt']) ||
+          // Action: Update theme
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+          // Action: Update currency exchange rates
+          incoming().diff(existing()).affectedKeys().hasOnly(['rates', 'updatedAt']) ||
+          // Action: Update PIN lock settings
+          incoming().diff(existing()).affectedKeys().hasOnly(['pinEnabled', 'pinHash', 'updatedAt']) ||
+          // Action: Toggle sweep setting or record sweep month
+          incoming().diff(existing()).affectedKeys().hasOnly(['sweepEnabled', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastSweepMonth', 'updatedAt']) ||
+          // Action: Adjust investment or base balance alongside transaction/goal ops
+          incoming().diff(existing()).affectedKeys().hasOnly(['investmentSaved', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['baseBalance', 'distribution', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['distribution', 'updatedAt']) ||
+          // Action: Seed or reset sample data
+          incoming().diff(existing()).affectedKeys().hasOnly(['baseBalance', 'investmentSaved', 'distribution', 'seeded', 'lastSweepMonth', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Transactions subcollection
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExistsOrCreated(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().type == existing().type
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'amount', 'date', 'toBalance', 'parts', 'investmentPart', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(txId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Savings goals subcollection
+      match /goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidGoal(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExistsOrCreated(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidGoal(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update saved balance (income split, withdrawal, sweep, tx edit/delete)
+            incoming().diff(existing()).affectedKeys().hasOnly(['saved', 'updatedAt']) ||
+            // Action: Edit goal target
+            incoming().diff(existing()).affectedKeys().hasOnly(['target', 'updatedAt']) ||
+            // Action: Rename or edit target
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'target', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Recurring bills subcollection
+      match /bills/{billId} {
+        allow get: if isValidId(userId) && isValidId(billId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(billId)
+          && isValidBill(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExistsOrCreated(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(billId)
+          && isValidBill(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Toggle monthly payment status
+            incoming().diff(existing()).affectedKeys().hasOnly(['paidMonths', 'updatedAt']) ||
+            // Action: Edit bill details
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'amount', 'day', 'category', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(billId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+    }
+  }
+}

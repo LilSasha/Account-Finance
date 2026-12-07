@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+  --color-brand: #7c3aed;
+  --color-brand-hover: #6d28d9;
+  --color-brand-soft: #a78bfa;
+  --color-accent-orange: #f68b24;
+  --color-accent-teal: #12505e;
+  --color-surface-light: #ffffff;
+  --color-canvas-light: #f3f2f8;
+  --color-border-light: #e4e2ee;
+  --color-surface-dark: #16171f;
+  --color-canvas-dark: #0a0b10;
+  --color-border-dark: #262734;
+}
+
+@layer base {
+  html {
+    font-family: "Poppins", system-ui, -apple-system, sans-serif;
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  body {
+    margin: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    outline-color: #7c3aed;
+  }
+
+  .dark body,
+  .dark {
+    color-scheme: dark;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

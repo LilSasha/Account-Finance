@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil, preferências, taxas de câmbio, regras de distribuição e bloqueio por PIN do utilizador.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único do utilizador autenticado."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nome completo apresentado na aplicação."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "E-mail do utilizador."
+        },
+        "baseBalance": {
+          "type": "number",
+          "description": "Saldo base inicial e ajustes de objectivos eliminados."
+        },
+        "investmentSaved": {
+          "type": "number",
+          "description": "Montante acumulado na fatia de Investimento."
+        },
+        "hideBalance": {
+          "type": "boolean",
+          "description": "Se verdadeiro, oculta visualmente o saldo principal."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "description": "Preferência de tema visual."
+        },
+        "rates": {
+          "type": "object",
+          "description": "Taxas de referência editáveis: usd e eur em Kwanzas."
+        },
+        "pinEnabled": {
+          "type": "boolean",
+          "description": "Indica se o bloqueio por PIN está ativo."
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Hash SHA-256 do PIN de 4 dígitos (com salt do uid) ou vazio."
+        },
+        "sweepEnabled": {
+          "type": "boolean",
+          "description": "Indica se a transferência da sobra mensal para Emergência está ativa."
+        },
+        "lastSweepMonth": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^(|\\d{4}-\\d{2})$",
+          "description": "Último mês (YYYY-MM) em que a sobra foi transferida."
+        },
+        "distribution": {
+          "type": "array",
+          "description": "Lista limitada (máx. 20) de regras { name, percent } cuja soma não ultrapassa 100."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Indica se o utilizador já inicializou dados de exemplo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de criação definido pelo servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp da última atualização definido pelo servidor."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "baseBalance",
+        "investmentSaved",
+        "hideBalance",
+        "theme",
+        "rates",
+        "pinEnabled",
+        "pinHash",
+        "sweepEnabled",
+        "lastSweepMonth",
+        "distribution",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Movimento financeiro: entrada, saída, levantamento de objectivo ou transferência de sobra.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["in", "out", "wd", "sweep"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "toBalance": {
+          "type": "number",
+          "description": "Impacto líquido no saldo disponível da conta."
+        },
+        "parts": {
+          "type": "object",
+          "description": "Mapa opcional { [goalId]: valor } para entradas divididas."
+        },
+        "investmentPart": {
+          "type": "number",
+          "description": "Parte opcional alocada a Investimento numa entrada dividida."
+        },
+        "goalId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "billRef": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "name",
+        "category",
+        "amount",
+        "date",
+        "toBalance",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Objectivo de poupança com meta em Kwanzas e valor acumulado.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "target": {
+          "type": "number"
+        },
+        "saved": {
+          "type": "number"
+        },
+        "colorIndex": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "target",
+        "saved",
+        "colorIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "Conta fixa mensal recorrente com controlo de pagamento por mês (YYYY-MM).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "day": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "paidMonths": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "amount",
+        "day",
+        "category",
+        "paidMonths",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Documento privado de perfil, preferências, taxas e PIN do utilizador."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Subcoleção de movimentos financeiros do utilizador."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "Subcoleção de objectivos de poupança do utilizador."
+    },
+    "/users/{userId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "Subcoleção de contas fixas mensais do utilizador."
+    }
+  }
+}
