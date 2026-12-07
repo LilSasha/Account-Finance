@@ -2,6 +2,20 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export type FontScale = 'sm' | 'md' | 'lg' | 'xl';
+
+export const FONT_SCALE_OPTIONS: {
+  id: FontScale;
+  short: string;
+  label: string;
+  percent: string;
+}[] = [
+  { id: 'sm', short: 'P', label: 'Pequena', percent: '88%' },
+  { id: 'md', short: 'M', label: 'Normal', percent: '100%' },
+  { id: 'lg', short: 'G', label: 'Grande', percent: '112%' },
+  { id: 'xl', short: 'GG', label: 'Muito grande', percent: '125%' },
+];
+
 export type TransactionType = 'in' | 'out' | 'wd' | 'sweep';
 
 export type CurrencyCode = 'Kz' | 'USD' | 'EUR';

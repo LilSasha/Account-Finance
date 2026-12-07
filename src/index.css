@@ -20,6 +20,23 @@
   html {
     font-family: "Poppins", system-ui, -apple-system, sans-serif;
     scroll-padding-top: env(safe-area-inset-top, 0px);
+    font-size: 16px;
+  }
+
+  html[data-font-scale="sm"] {
+    font-size: 14px;
+  }
+
+  html[data-font-scale="md"] {
+    font-size: 16px;
+  }
+
+  html[data-font-scale="lg"] {
+    font-size: 18px;
+  }
+
+  html[data-font-scale="xl"] {
+    font-size: 20px;
   }
 
   body {

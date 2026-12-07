@@ -44,6 +44,7 @@ import type {
   Bill,
   DistributionRule,
   ExchangeRates,
+  FontScale,
   Goal,
   ThemeMode,
   ToastMessage,
@@ -105,6 +106,10 @@ interface FinanceContextValue {
   verifyPin: (pin: string) => Promise<boolean>;
   lockNow: () => void;
   setTheme: (theme: ThemeMode) => Promise<void>;
+  fontScale: FontScale;
+  setFontScale: (scale: FontScale) => void;
+  increaseFontScale: () => void;
+  decreaseFontScale: () => void;
   toggleHideBalance: () => Promise<void>;
   saveRates: (rates: ExchangeRates) => Promise<void>;
   updatePin: (enabled: boolean, newPin?: string) => Promise<void>;
@@ -134,12 +139,27 @@ interface FinanceContextValue {
   togglePayBill: (bill: Bill) => Promise<void>;
   deleteBill: (billId: string) => Promise<void>;
   loadSampleData: () => Promise<void>;
+  clearAllData: (keepStructure?: boolean) => Promise<void>;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 const THEME_STORAGE_KEY = 'mcaccount.theme';
+const FONT_SCALE_STORAGE_KEY = 'mcaccount.fontScale';
 const PIN_SESSION_KEY = 'mcaccount.pin.unlocked';
+const FONT_SCALE_ORDER: FontScale[] = ['sm', 'md', 'lg', 'xl'];
+
+function readInitialFontScale(): FontScale {
+  try {
+    const saved = localStorage.getItem(FONT_SCALE_STORAGE_KEY);
+    if (saved === 'sm' || saved === 'md' || saved === 'lg' || saved === 'xl') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'md';
+}
 
 function applyThemeToDom(mode: ThemeMode) {
   const prefersDark =
@@ -161,6 +181,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [pinLocked, setPinLocked] = useState(false);
   const [sweepDismissed, setSweepDismissed] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [fontScale, setFontScaleState] = useState<FontScale>(readInitialFontScale);
 
   const pushToast = useCallback(
     (text: string, kind: ToastMessage['kind'] = 'ok') => {
@@ -204,6 +225,34 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     mql.addEventListener('change', handler);
     return () => mql.removeEventListener('change', handler);
   }, [activeTheme]);
+
+  // Apply font scale to root element and persist locally
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font-scale', fontScale);
+    try {
+      localStorage.setItem(FONT_SCALE_STORAGE_KEY, fontScale);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [fontScale]);
+
+  const setFontScale = useCallback((scale: FontScale) => {
+    setFontScaleState(scale);
+  }, []);
+
+  const increaseFontScale = useCallback(() => {
+    setFontScaleState((prev) => {
+      const idx = FONT_SCALE_ORDER.indexOf(prev);
+      return FONT_SCALE_ORDER[Math.min(FONT_SCALE_ORDER.length - 1, idx + 1)];
+    });
+  }, []);
+
+  const decreaseFontScale = useCallback(() => {
+    setFontScaleState((prev) => {
+      const idx = FONT_SCALE_ORDER.indexOf(prev);
+      return FONT_SCALE_ORDER[Math.max(0, idx - 1)];
+    });
+  }, []);
 
   // Auth listener
   useEffect(() => {
@@ -1241,6 +1290,79 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [uid, pushToast]);
 
+  const clearAllData = useCallback(
+    async (keepStructure = false) => {
+      if (!uid || !profile) return;
+      try {
+        const batch = writeBatch(db);
+        const [txSnap, gSnap, bSnap] = await Promise.all([
+          getDocs(
+            query(
+              collection(db, `users/${uid}/transactions`),
+              where('ownerId', '==', uid),
+              limit(250)
+            )
+          ),
+          getDocs(
+            query(
+              collection(db, `users/${uid}/goals`),
+              where('ownerId', '==', uid),
+              limit(50)
+            )
+          ),
+          getDocs(
+            query(
+              collection(db, `users/${uid}/bills`),
+              where('ownerId', '==', uid),
+              limit(60)
+            )
+          ),
+        ]);
+
+        txSnap.docs.forEach((d) => batch.delete(d.ref));
+
+        if (keepStructure) {
+          gSnap.docs.forEach((d) =>
+            batch.update(d.ref, {
+              saved: 0,
+              updatedAt: serverTimestamp(),
+            })
+          );
+          bSnap.docs.forEach((d) =>
+            batch.update(d.ref, {
+              paidMonths: {},
+              updatedAt: serverTimestamp(),
+            })
+          );
+        } else {
+          gSnap.docs.forEach((d) => batch.delete(d.ref));
+          bSnap.docs.forEach((d) => batch.delete(d.ref));
+        }
+
+        batch.update(doc(db, 'users', uid), {
+          baseBalance: 0,
+          investmentSaved: 0,
+          distribution: keepStructure
+            ? profile.distribution
+            : [{ name: 'Investimento', percent: 15 }],
+          seeded: true,
+          lastSweepMonth: '',
+          updatedAt: serverTimestamp(),
+        });
+
+        await batch.commit();
+        pushToast(
+          keepStructure
+            ? 'Saldos e movimentos zerados. Objectivos e contas mantidos.'
+            : 'Todos os dados foram zerados. Conta pronta para começar do zero.'
+        );
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+      }
+    },
+    [uid, profile, pushToast]
+  );
+
   const value: FinanceContextValue = {
     user,
     authReady,
@@ -1270,6 +1392,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     verifyPin,
     lockNow,
     setTheme,
+    fontScale,
+    setFontScale,
+    increaseFontScale,
+    decreaseFontScale,
     toggleHideBalance,
     saveRates,
     updatePin,
@@ -1287,6 +1413,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     togglePayBill,
     deleteBill,
     loadSampleData,
+    clearAllData,
   };
 
   return (

@@ -7,11 +7,17 @@ import {
   RotateCcw,
   ShieldPlus,
   Sun,
+  Trash2,
+  Type,
   User as UserIcon,
 } from 'lucide-react';
 import { Modal } from '../components/Modal';
 import { useFinance } from '../context/FinanceContext';
-import type { DistributionRule, ThemeMode } from '../types';
+import {
+  FONT_SCALE_OPTIONS,
+  type DistributionRule,
+  type ThemeMode,
+} from '../types';
 import { formatKz, parseAmount } from '../utils/format';
 
 export function SettingsPage() {
@@ -22,11 +28,16 @@ export function SettingsPage() {
     emergencyGoal,
     suggestedSweep,
     setTheme,
+    fontScale,
+    setFontScale,
+    increaseFontScale,
+    decreaseFontScale,
     updatePin,
     toggleSweep,
     executeSweep,
     saveProfileAndDistribution,
     loadSampleData,
+    clearAllData,
     logout,
   } = useFinance();
 
@@ -50,9 +61,14 @@ export function SettingsPage() {
   const [sweepErr, setSweepErr] = useState('');
   const [sweepBusy, setSweepBusy] = useState(false);
 
-  // Reset confirmation (2-step)
+  // Reset sample confirmation (2-step)
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
+
+  // Zero-out / Start fresh modal
+  const [zeroModalOpen, setZeroModalOpen] = useState(false);
+  const [keepStructure, setKeepStructure] = useState(false);
+  const [zeroBusy, setZeroBusy] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
@@ -188,29 +204,91 @@ export function SettingsPage() {
           />
         </section>
 
-        {/* Appearance / Theme selector */}
-        <section className="rounded-3xl bg-white dark:bg-[#16171f] border border-[#e4e2ee] dark:border-[#262734] p-6">
-          <h2 className="text-base font-bold tracking-tight mb-3">Aparência</h2>
-          <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-[#f3f2f8] dark:bg-[#0f1017]">
-            {themeOptions.map((opt) => {
-              const Icon = opt.icon;
-              const active = (profile?.theme ?? 'system') === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => void setTheme(opt.id)}
-                  className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-[#7c3aed] text-white'
-                      : 'text-[#646473] dark:text-[#9a9aae] hover:text-[#111118] dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {opt.label}
-                </button>
-              );
-            })}
+        {/* Appearance / Theme & Font Size */}
+        <section className="rounded-3xl bg-white dark:bg-[#16171f] border border-[#e4e2ee] dark:border-[#262734] p-6 space-y-5">
+          <div>
+            <h2 className="text-base font-bold tracking-tight mb-3">
+              Aparência
+            </h2>
+            <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-[#f3f2f8] dark:bg-[#0f1017]">
+              {themeOptions.map((opt) => {
+                const Icon = opt.icon;
+                const active = (profile?.theme ?? 'system') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => void setTheme(opt.id)}
+                    className={`min-h-[42px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[#7c3aed] text-white'
+                        : 'text-[#646473] dark:text-[#9a9aae] hover:text-[#111118] dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-[#e4e2ee] dark:border-[#262734]" />
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="text-sm font-semibold flex items-center gap-2">
+                <Type className="w-4 h-4 text-[#7c3aed] dark:text-[#a78bfa]" />
+                Tamanho de letra
+              </div>
+              <span className="text-xs text-[#646473] dark:text-[#9a9aae] tabular-nums">
+                {FONT_SCALE_OPTIONS.find((o) => o.id === fontScale)?.label} ·{' '}
+                {FONT_SCALE_OPTIONS.find((o) => o.id === fontScale)?.percent}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={decreaseFontScale}
+                disabled={fontScale === 'sm'}
+                aria-label="Reduzir tamanho de letra"
+                className="min-w-[46px] min-h-[44px] rounded-xl bg-[#f3f2f8] dark:bg-[#0f1017] hover:bg-[#ece8fd] dark:hover:bg-[#241d45] active:scale-95 disabled:opacity-40 text-xs font-bold transition-all cursor-pointer shrink-0"
+              >
+                A−
+              </button>
+
+              <div className="flex-1 grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#f3f2f8] dark:bg-[#0f1017]">
+                {FONT_SCALE_OPTIONS.map((opt) => {
+                  const active = fontScale === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setFontScale(opt.id)}
+                      aria-label={`Letra ${opt.label}`}
+                      className={`min-h-[38px] rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#7c3aed] text-white'
+                          : 'text-[#646473] dark:text-[#9a9aae] hover:text-[#111118] dark:hover:text-white'
+                      }`}
+                    >
+                      {opt.short}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={increaseFontScale}
+                disabled={fontScale === 'xl'}
+                aria-label="Aumentar tamanho de letra"
+                className="min-w-[46px] min-h-[44px] rounded-xl bg-[#f3f2f8] dark:bg-[#0f1017] hover:bg-[#ece8fd] dark:hover:bg-[#241d45] active:scale-95 disabled:opacity-40 text-sm font-bold transition-all cursor-pointer shrink-0"
+              >
+                A+
+              </button>
+            </div>
           </div>
         </section>
 
@@ -317,30 +395,44 @@ export function SettingsPage() {
           </div>
         </section>
 
-        {/* Account actions */}
-        <section className="rounded-3xl bg-white dark:bg-[#16171f] border border-[#e4e2ee] dark:border-[#262734] p-6 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-[#7c3aed] text-[#7c3aed] dark:text-[#a78bfa] dark:border-[#a78bfa] hover:bg-[#ece8fd] dark:hover:bg-[#241d45] text-xs font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sair
-          </button>
-          <button
-            type="button"
-            disabled={resetBusy}
-            onClick={() => void handleReset()}
-            onBlur={() => setConfirmReset(false)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-[#dc2626]/50 text-[#dc2626] dark:text-[#f87171] hover:bg-[#fbe4e4] dark:hover:bg-[#3b1a1c] text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            {resetBusy
-              ? 'A repor…'
-              : confirmReset
-                ? 'Confirmar: substituir pelos dados de exemplo'
-                : 'Repor dados de exemplo'}
-          </button>
+        {/* Account & Data actions */}
+        <section className="rounded-3xl bg-white dark:bg-[#16171f] border border-[#e4e2ee] dark:border-[#262734] p-6 space-y-3">
+          <h2 className="text-base font-bold tracking-tight">Conta e dados</h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setKeepStructure(false);
+                setZeroModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#dc2626] hover:bg-[#b91c1c] active:scale-[0.98] text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Zerar tudo (começar do zero)
+            </button>
+            <button
+              type="button"
+              disabled={resetBusy}
+              onClick={() => void handleReset()}
+              onBlur={() => setConfirmReset(false)}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl border border-[#e4e2ee] dark:border-[#262734] hover:border-[#7c3aed] text-[#111118] dark:text-[#f8f8fc] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {resetBusy
+                ? 'A repor…'
+                : confirmReset
+                  ? 'Confirmar: carregar exemplo'
+                  : 'Carregar dados de exemplo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl border border-[#7c3aed] text-[#7c3aed] dark:text-[#a78bfa] dark:border-[#a78bfa] hover:bg-[#ece8fd] dark:hover:bg-[#241d45] text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sair
+            </button>
+          </div>
         </section>
       </div>
 
@@ -537,6 +629,63 @@ export function SettingsPage() {
             </button>
           </div>
         </form>
+      </Modal>
+      {/* Zero-out / Start Fresh Confirmation Modal */}
+      <Modal
+        open={zeroModalOpen}
+        onClose={() => !zeroBusy && setZeroModalOpen(false)}
+        title="Zerar conta e começar do zero?"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#646473] dark:text-[#9a9aae] leading-relaxed">
+            Esta ação apaga todos os movimentos e coloca o saldo, entradas,
+            saídas e investimento em <strong className="text-[#111118] dark:text-white tabular-nums">Kz 0</strong>.
+            Não pode ser desfeita.
+          </p>
+
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#f3f2f8] dark:bg-[#0f1017] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={keepStructure}
+              onChange={(e) => setKeepStructure(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-[#7c3aed] rounded cursor-pointer shrink-0"
+            />
+            <span className="text-xs text-[#111118] dark:text-[#f8f8fc] leading-snug">
+              <strong>Manter nomes dos objectivos e contas fixas</strong>
+              <span className="block text-[#646473] dark:text-[#9a9aae] mt-0.5">
+                Zera apenas os valores acumulados e pagamentos do mês. Desmarcado,
+                apaga tudo completamente.
+              </span>
+            </span>
+          </label>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              disabled={zeroBusy}
+              onClick={() => setZeroModalOpen(false)}
+              className="flex-1 min-h-[48px] py-3 rounded-2xl border border-[#e4e2ee] dark:border-[#262734] text-sm font-semibold cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={zeroBusy}
+              onClick={async () => {
+                setZeroBusy(true);
+                try {
+                  await clearAllData(keepStructure);
+                  setZeroModalOpen(false);
+                } finally {
+                  setZeroBusy(false);
+                }
+              }}
+              className="flex-1 min-h-[48px] py-3 rounded-2xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {zeroBusy ? 'A zerar…' : 'Zerar agora'}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
